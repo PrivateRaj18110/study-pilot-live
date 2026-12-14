@@ -1,0 +1,19 @@
+{
+  "short_name": "Study Pilot",
+  "name": "Study Pilot — Adaptive Learning, Testing & Parent Monitoring",
+  "description": "Study Pilot: curriculum-aligned lessons, adaptive practice, AI tutoring and parent/teacher dashboards.",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#0b2149",
+  "theme_color": "#0b2149",
+  "display": "standalone",
+  "orientation": "any"
+}
