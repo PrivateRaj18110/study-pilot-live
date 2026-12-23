@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChevronLeft,
   BookOpen,
@@ -13,6 +13,7 @@ import {
 import { Topic, Chapter, Book, MasteryLevel } from '../types';
 import { MathMarkdown } from './MathMarkdown';
 import { storageService } from '../services/storageService';
+import { dailyReportService } from '../services/dailyReportService';
 
 interface LessonViewProps {
   topic: Topic;
@@ -38,6 +39,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
   );
 
   const progress = storageService.getUserProgress(topic.id);
+
+  useEffect(() => {
+    dailyReportService.recordTopicVisited(book.subject, `${topic.topicNumber} ${topic.title}`);
+  }, [book.subject, topic.id, topic.topicNumber, topic.title]);
 
   const getMasteryPill = (level: MasteryLevel, points: number) => {
     switch (level) {

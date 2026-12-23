@@ -1,5 +1,6 @@
-import { Badge, GamificationStats, LeaderboardEntry, UserProfile } from '../types';
-import { storageService, DEMO_USERS } from './storageService';
+import { Badge, GamificationStats, LeaderboardEntry } from '../types';
+import { DEMO_USERS } from './storageService';
+import { dailyReportService } from './dailyReportService';
 
 const STORAGE_KEYS = {
   XP_PREFIX: 'c7_user_xp_',
@@ -109,10 +110,7 @@ class GamificationService {
 
   getUserXp(studentId: string): number {
     const key = `${STORAGE_KEYS.XP_PREFIX}${studentId}`;
-    return this.getStorage<number>(
-      key,
-      studentId === DEMO_USERS.student1.id ? 1480 : studentId === DEMO_USERS.student2.id ? 980 : 0
-    );
+    return this.getStorage<number>(key, 0);
   }
 
   addXp(studentId: string, points: number): { newTotal: number; levelUp: boolean; newLevel: number } {
@@ -137,6 +135,7 @@ class GamificationService {
     const currentLevelXp = totalXp % 250;
     const nextLevelXp = 250;
     const levelProgressPercent = Math.round((currentLevelXp / nextLevelXp) * 100);
+    const streak = dailyReportService.getActiveStreakDays();
 
     const unlocked = OFFICIAL_BADGES.filter((b) => b.isUnlocked);
 
@@ -146,90 +145,29 @@ class GamificationService {
       currentLevelXp,
       nextLevelXp,
       levelProgressPercent,
-      currentStreak: studentId === DEMO_USERS.student1.id ? 5 : 3,
-      longestStreak: studentId === DEMO_USERS.student1.id ? 7 : 4,
-      rank: studentId === DEMO_USERS.student1.id ? 1 : 4,
+      currentStreak: streak,
+      longestStreak: streak,
+      rank: 1,
       unlockedBadges: unlocked,
     };
   }
 
   getLeaderboard(currentUserStudentId: string): LeaderboardEntry[] {
-    const entries: LeaderboardEntry[] = [
+    const xp = this.getUserXp(DEMO_USERS.student1.id);
+    const streak = dailyReportService.getActiveStreakDays();
+    return [
       {
         rank: 1,
         studentId: DEMO_USERS.student1.id,
-        studentName: 'Aarav Sharma',
-        avatarSeed: 'aarav',
-        totalXp: this.getUserXp(DEMO_USERS.student1.id),
-        level: Math.floor(this.getUserXp(DEMO_USERS.student1.id) / 250) + 1,
-        streakDays: 5,
-        badgeCount: 6,
+        studentName: DEMO_USERS.student1.name,
+        avatarSeed: DEMO_USERS.student1.avatarSeed,
+        totalXp: xp,
+        level: Math.floor(xp / 250) + 1,
+        streakDays: streak,
+        badgeCount: OFFICIAL_BADGES.filter((b) => b.isUnlocked).length,
         isCurrentUser: currentUserStudentId === DEMO_USERS.student1.id,
       },
-      {
-        rank: 2,
-        studentId: 'usr-student-liam',
-        studentName: 'Liam Chen',
-        avatarSeed: 'liam',
-        totalXp: 1320,
-        level: 6,
-        streakDays: 8,
-        badgeCount: 5,
-        isCurrentUser: false,
-      },
-      {
-        rank: 3,
-        studentId: 'usr-student-sophia',
-        studentName: 'Sophia Al-Mansoor',
-        avatarSeed: 'sophia',
-        totalXp: 1150,
-        level: 5,
-        streakDays: 6,
-        badgeCount: 5,
-        isCurrentUser: false,
-      },
-      {
-        rank: 4,
-        studentId: DEMO_USERS.student2.id,
-        studentName: 'Ananya Sharma',
-        avatarSeed: 'ananya',
-        totalXp: this.getUserXp(DEMO_USERS.student2.id),
-        level: Math.floor(this.getUserXp(DEMO_USERS.student2.id) / 250) + 1,
-        streakDays: 3,
-        badgeCount: 4,
-        isCurrentUser: currentUserStudentId === DEMO_USERS.student2.id,
-      },
-      {
-        rank: 5,
-        studentId: 'usr-student-marcus',
-        studentName: 'Marcus Vance',
-        avatarSeed: 'marcus',
-        totalXp: 840,
-        level: 4,
-        streakDays: 4,
-        badgeCount: 3,
-        isCurrentUser: false,
-      },
-      {
-        rank: 6,
-        studentId: 'usr-student-priya',
-        studentName: 'Priya Nair',
-        avatarSeed: 'priya-student',
-        totalXp: 790,
-        level: 4,
-        streakDays: 2,
-        badgeCount: 3,
-        isCurrentUser: false,
-      },
     ];
-
-    // Sort descending by totalXp
-    entries.sort((a, b) => b.totalXp - a.totalXp);
-    entries.forEach((e, idx) => {
-      e.rank = idx + 1;
-    });
-
-    return entries;
   }
 }
 

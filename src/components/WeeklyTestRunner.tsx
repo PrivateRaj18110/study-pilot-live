@@ -18,6 +18,7 @@ import { WeeklyTest, Question, WeeklyTestSubmission, GradeAwarded } from '../typ
 import { MathMarkdown } from './MathMarkdown';
 import { storageService } from '../services/storageService';
 import { offlineSyncService } from '../services/offlineSyncService';
+import { dailyReportService } from '../services/dailyReportService';
 
 interface WeeklyTestRunnerProps {
   test: WeeklyTest;
@@ -123,6 +124,23 @@ export const WeeklyTestRunner: React.FC<WeeklyTestRunnerProps> = ({
     };
 
     storageService.submitWeeklyTest(submission);
+    const attemptedInExam = Object.values(answers).filter((a) => Boolean(a?.trim())).length || totalScore;
+    dailyReportService.recordCompletedActivity({
+      subject: test.subject,
+      type: 'WEEKLY_EXAM',
+      title: test.title,
+      questionsSolved: attemptedInExam,
+      questionsCorrect: score,
+      scoreLabel: `${score}/${totalScore} (${percentage}% • ${gradeAwarded})`,
+      addToQuestionTotals: true,
+      markTestCompleted: true,
+    });
+
+    const emailSettings = dailyReportService.getSettings();
+    if (emailSettings.autoSendOnExamComplete && emailSettings.autoMode !== 'MANUAL') {
+      void dailyReportService.sendEmailNow();
+    }
+
     if (!offlineSyncService.isOnline()) {
       void offlineSyncService.enqueue(currentUser.id, 'EXAM_SUBMISSION', submission);
     }

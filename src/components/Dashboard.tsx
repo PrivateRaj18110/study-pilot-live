@@ -10,10 +10,17 @@ import {
   Sparkles,
   ChevronRight,
   GraduationCap,
+  Mail,
 } from 'lucide-react';
-import { Book, SubjectType, UserProfile } from '../types';
+import { Book, DailyStudyRecord, SubjectType, TrackedSubject, UserProfile } from '../types';
 import { curriculumBooks } from '../data/curriculumData';
 import { storageService } from '../services/storageService';
+import {
+  dailyReportService,
+  formatDuration,
+  SUBJECT_EMOJIS,
+  SUBJECT_LABELS,
+} from '../services/dailyReportService';
 
 interface DashboardProps {
   currentSubject: SubjectType | 'ALL';
@@ -21,6 +28,9 @@ interface DashboardProps {
   onSelectBook: (bookId: string) => void;
   onSelectTopic: (topicId: string) => void;
   onStartUnitTest: (chapterId: string) => void;
+  onOpenEnglish: () => void;
+  onOpenDailyReport?: () => void;
+  todayRecord?: DailyStudyRecord;
   profile: UserProfile;
 }
 
@@ -30,6 +40,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onSelectBook,
   onSelectTopic,
   onStartUnitTest,
+  onOpenEnglish,
+  onOpenDailyReport,
+  todayRecord,
   profile,
 }) => {
   const filteredBooks =
@@ -72,6 +85,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const overallMasteryPercent =
     totalTopics > 0 ? Math.round((profile.totalMasteryPoints / (totalTopics * 100)) * 100) : 0;
+
+  const liveToday = todayRecord || dailyReportService.getTodayRecord();
+  const emailSettings = dailyReportService.getSettings();
+  const cloudSync = dailyReportService.getCloudSyncStatus();
+  const academicSubjects: TrackedSubject[] = ['MATH', 'SCIENCE', 'ENGLISH'];
+  const studiedToday = academicSubjects.filter(
+    (s) => liveToday.subjects[s].activeSeconds > 0 || liveToday.subjects[s].questionsSolved > 0
+  );
+  const todayAccuracy =
+    liveToday.totalQuestionsSolved > 0
+      ? Math.round((liveToday.totalQuestionsCorrect / liveToday.totalQuestionsSolved) * 100)
+      : null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in">
@@ -118,6 +143,83 @@ export const Dashboard: React.FC<DashboardProps> = ({
           )}
         </div>
       </div>
+
+      {/* Live Today's Study Tracker & 11:00 PM Daily Email Strip */}
+      <section className="rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50/90 via-white to-indigo-50/70 p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 border border-blue-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                Live Today's Tracker
+              </span>
+              <span className="text-xs font-semibold text-slate-600">
+                11:00 PM Email → <strong className="text-slate-900">{emailSettings.recipientEmails.join(', ')}</strong>
+              </span>
+              <span
+                className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                  cloudSync.configured
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-amber-50 text-amber-800 border-amber-300'
+                }`}
+              >
+                {cloudSync.configured ? '11:00 PM Auto-Email Active' : '11:00 PM Auto-Email Setup Pending'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-800 pt-0.5">
+              <span className="flex items-center gap-1.5 font-bold">
+                <Clock className="w-4 h-4 text-blue-600" />
+                Time today: <strong className="text-blue-700">{formatDuration(liveToday.totalActiveSeconds)}</strong>
+              </span>
+              <span className="flex items-center gap-1.5 font-bold">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+                Questions solved:{' '}
+                <strong className="text-emerald-700">
+                  {liveToday.totalQuestionsSolved}
+                  {todayAccuracy !== null ? ` (${todayAccuracy}%)` : ''}
+                </strong>
+              </span>
+              <span className="flex items-center gap-1.5 font-bold">
+                <BookOpen className="w-4 h-4 text-purple-600" />
+                Subjects:{' '}
+                <strong className="text-slate-900">
+                  {studiedToday.length > 0
+                    ? studiedToday.map((s) => `${SUBJECT_EMOJIS[s]} ${SUBJECT_LABELS[s]}`).join(', ')
+                    : 'Not started yet'}
+                </strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenDailyReport && (
+              <button
+                onClick={onOpenDailyReport}
+                className="px-4 py-2.5 rounded-2xl bg-[#1865f2] hover:bg-blue-700 text-white font-black text-xs shadow-sm transition-all active:scale-95 flex items-center gap-1.5"
+              >
+                <Mail className="w-4 h-4" />
+                Preview & Setup Daily Email
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {(currentSubject === 'ALL' || currentSubject === 'ENGLISH') && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e2d9c7] bg-[#fbf5e8] p-5 sm:px-6">
+          <div className="flex items-start gap-4 sm:items-center">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#24365b] text-white"><BookOpen className="h-5 w-5" aria-hidden="true" /></div>
+            <div>
+              <h2 className="font-serif text-2xl font-bold leading-tight text-[#182944]">English Study</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-700">Eight lessons in grammar, comprehension and writing with exam-style practice.</p>
+            </div>
+          </div>
+          <button onClick={onOpenEnglish} className="inline-flex items-center gap-2 rounded-xl bg-[#24365b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#304975]">
+            Open English <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </section>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

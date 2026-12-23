@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, BookOpen, Layers, HelpCircle, X, ChevronRight } from 'lucide-react';
+import { Search, BookOpen, Layers, HelpCircle, X, ChevronRight, FilePenLine } from 'lucide-react';
 import { searchCurriculum, SearchResult } from '../data/curriculumData';
 
 interface SearchModalProps {
@@ -7,6 +7,7 @@ interface SearchModalProps {
   onClose: () => void;
   onSelectTopic: (topicId: string) => void;
   onSelectBook: (bookId: string) => void;
+  onSelectEnglishModule: (id: string) => void;
 }
 
 export const SearchModal: React.FC<SearchModalProps> = ({
@@ -14,18 +15,21 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onClose,
   onSelectTopic,
   onSelectBook,
+  onSelectEnglishModule,
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const focusBeforeSearch = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
-      setQuery('');
-      setResults([]);
+      focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
+      return () => window.clearTimeout(timer);
     }
+    setQuery('');
+    setResults([]);
   }, [isOpen]);
 
   useEffect(() => {
@@ -35,11 +39,35 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   if (!isOpen) return null;
 
+  function dismissSearch() {
+    onClose();
+    focusBeforeSearch.current?.focus();
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div
+        role="dialog"
+        aria-label="Search curriculum"
+        aria-modal="true"
         className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200"
-        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            dismissSearch();
+          }
+          if (event.key !== 'Tab') return;
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('input, button');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
       >
         {/* Search Input Bar */}
         <div className="p-4 border-b border-slate-200 flex items-center gap-3 bg-slate-50">
@@ -47,9 +75,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           <input
             ref={inputRef}
             type="text"
+            aria-label="Search topics, textbooks and English lessons"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Stage 7 curriculum: HCF, plant cells, clauses, metaphors..."
+            placeholder="Search topics, textbooks and English lessons"
             className="w-full bg-transparent text-slate-800 placeholder-slate-400 focus:outline-none text-base"
           />
           {query && (
@@ -61,7 +90,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             </button>
           )}
           <button
-            onClick={onClose}
+            onClick={dismissSearch}
             className="text-xs font-semibold px-2 py-1 bg-slate-200 text-slate-600 rounded hover:bg-slate-300"
           >
             ESC
@@ -98,7 +127,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 <button
                   key={`${r.type}-${r.id}`}
                   onClick={() => {
-                    if (r.topicId) {
+                    if (r.type === 'ENGLISH_MODULE') {
+                      onSelectEnglishModule(r.id);
+                    } else if (r.topicId) {
                       onSelectTopic(r.topicId);
                     } else if (r.bookId) {
                       onSelectBook(r.bookId);
@@ -112,6 +143,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       {r.type === 'BOOK' && <BookOpen className="w-4 h-4" />}
                       {r.type === 'CHAPTER' && <Layers className="w-4 h-4" />}
                       {r.type === 'TOPIC' && <HelpCircle className="w-4 h-4" />}
+                      {r.type === 'ENGLISH_MODULE' && <FilePenLine className="w-4 h-4" />}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

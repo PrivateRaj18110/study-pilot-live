@@ -17,60 +17,53 @@ import {
   ClassroomAssignment,
 } from '../types';
 import { curriculumBooks } from '../data/curriculumData';
+import {
+  dailyReportService,
+  DEFAULT_PARENT_EMAILS,
+  getLocalDateKey,
+  MUMMY_PARENT_ID,
+  SWASTIK_STUDENT_ID,
+} from './dailyReportService';
 
 const STORAGE_KEYS = {
-  CURRENT_USER: 'c7_current_user_v2',
-  ALL_PROFILES: 'c7_profiles_v2',
+  CURRENT_USER: 'c7_current_user_v3',
+  ALL_PROFILES: 'c7_profiles_v3',
   PROGRESS_PREFIX: 'c7_progress_user_',
   HISTORY_PREFIX: 'c7_history_user_',
   UNIT_TESTS_PREFIX: 'c7_unit_tests_user_',
-  PARENT_LINKS: 'c7_parent_student_links_v2',
-  LINK_TOKENS: 'c7_link_tokens_v2',
-  WEEKLY_SUBMISSIONS: 'c7_weekly_submissions_v2',
-  WEEKLY_REPORTS: 'c7_weekly_reports_v2',
+  PARENT_LINKS: 'c7_parent_student_links_v3',
+  LINK_TOKENS: 'c7_link_tokens_v3',
+  WEEKLY_SUBMISSIONS: 'c7_weekly_submissions_v3',
+  WEEKLY_REPORTS: 'c7_weekly_reports_v3',
   STUDY_LOGS_PREFIX: 'c7_study_logs_user_',
-  USER_PASSWORDS: 'c7_passwords_v2',
+  USER_PASSWORDS: 'c7_passwords_v3',
 };
 
-// Demo pre-seeded accounts
+// Swastik is the sole student, monitored by Mummy (+91 9651433636)
 export const DEMO_USERS: Record<string, UserProfile> = {
   student1: {
-    id: 'usr-student-aarav',
-    email: 'aarav.sharma@studypilot.edu',
-    name: 'Aarav Sharma',
+    id: SWASTIK_STUDENT_ID,
+    email: 'swastik@studypilot.edu',
+    name: 'Swastik',
     role: 'STUDENT',
     grade: 'Study Pilot • Cambridge Stage 7',
-    avatarSeed: 'aarav',
-    streakDays: 5,
-    lastActiveDate: new Date().toISOString().split('T')[0],
-    totalMasteryPoints: 480,
-    totalXp: 1480,
-    activeLinkCode: 'CAM7K2',
-    linkCodeExpiresAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-  },
-  student2: {
-    id: 'usr-student-ananya',
-    email: 'ananya.sharma@studypilot.edu',
-    name: 'Ananya Sharma',
-    role: 'STUDENT',
-    grade: 'Study Pilot • Cambridge Stage 7',
-    avatarSeed: 'ananya',
-    streakDays: 3,
-    lastActiveDate: new Date().toISOString().split('T')[0],
-    totalMasteryPoints: 320,
-    totalXp: 980,
-    activeLinkCode: 'STG7N8',
+    avatarSeed: 'swastik',
+    streakDays: 0,
+    lastActiveDate: getLocalDateKey(),
+    totalMasteryPoints: 0,
+    totalXp: 0,
+    activeLinkCode: 'SWK701',
     linkCodeExpiresAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
   },
   parent: {
-    id: 'usr-parent-priya',
-    email: 'priya.sharma@family.org',
-    name: 'Priya Sharma (Parent)',
+    id: MUMMY_PARENT_ID,
+    email: DEFAULT_PARENT_EMAILS[0],
+    name: 'Parents (Mummy & Dad)',
     role: 'PARENT',
-    grade: 'Study Pilot Parent Portal',
-    avatarSeed: 'priya',
-    streakDays: 5,
-    lastActiveDate: new Date().toISOString().split('T')[0],
+    grade: `Daily 11 PM Email • ${DEFAULT_PARENT_EMAILS.join(', ')}`,
+    avatarSeed: 'mummy',
+    streakDays: 0,
+    lastActiveDate: getLocalDateKey(),
     totalMasteryPoints: 0,
     totalXp: 0,
   },
@@ -81,8 +74,8 @@ export const DEMO_USERS: Record<string, UserProfile> = {
     role: 'TEACHER',
     grade: 'Lead Stage 7 Faculty • Study Pilot District',
     avatarSeed: 'evelyn',
-    streakDays: 32,
-    lastActiveDate: new Date().toISOString().split('T')[0],
+    streakDays: 0,
+    lastActiveDate: getLocalDateKey(),
     totalMasteryPoints: 0,
     totalXp: 0,
   },
@@ -93,8 +86,8 @@ export const DEMO_USERS: Record<string, UserProfile> = {
     role: 'ADMIN',
     grade: 'Academic Administrator',
     avatarSeed: 'admin',
-    streakDays: 14,
-    lastActiveDate: new Date().toISOString().split('T')[0],
+    streakDays: 0,
+    lastActiveDate: getLocalDateKey(),
     totalMasteryPoints: 0,
     totalXp: 0,
   },
@@ -162,132 +155,25 @@ class StorageService {
       }
     }
 
-    // Pre-seed parent-child links: Priya Sharma is linked to Aarav and Ananya
+    // Link Mummy (Parent) directly to Swastik (only student)
     const links = this.getStorage<ParentStudentLink[]>(STORAGE_KEYS.PARENT_LINKS, []);
-    if (links.length === 0) {
+    const hasSwastikLink = links.some(
+      (l) => l.parentId === DEMO_USERS.parent.id && l.studentId === DEMO_USERS.student1.id
+    );
+    if (!hasSwastikLink) {
       const initialLinks: ParentStudentLink[] = [
         {
-          id: 'link-1',
+          id: 'link-mummy-swastik',
           parentId: DEMO_USERS.parent.id,
           studentId: DEMO_USERS.student1.id,
           studentEmail: DEMO_USERS.student1.email,
           studentName: DEMO_USERS.student1.name,
           studentGrade: DEMO_USERS.student1.grade,
           status: 'ACTIVE',
-          linkedAt: new Date(Date.now() - 7 * 86400000).toISOString(),
-        },
-        {
-          id: 'link-2',
-          parentId: DEMO_USERS.parent.id,
-          studentId: DEMO_USERS.student2.id,
-          studentEmail: DEMO_USERS.student2.email,
-          studentName: DEMO_USERS.student2.name,
-          studentGrade: DEMO_USERS.student2.grade,
-          status: 'ACTIVE',
-          linkedAt: new Date(Date.now() - 3 * 86400000).toISOString(),
+          linkedAt: new Date().toISOString(),
         },
       ];
       this.setStorage(STORAGE_KEYS.PARENT_LINKS, initialLinks);
-    }
-
-    // Pre-seed student progress for Aarav Sharma if empty
-    this.seedStudentProgressIfEmpty(DEMO_USERS.student1.id);
-  }
-
-  private seedStudentProgressIfEmpty(studentId: string): void {
-    const key = `${STORAGE_KEYS.PROGRESS_PREFIX}${studentId}`;
-    const progress = this.getStorage<Record<string, UserProgress>>(key, {});
-    if (Object.keys(progress).length === 0) {
-      const initialProgress: Record<string, UserProgress> = {
-        'top-math-1-1': {
-          topicId: 'top-math-1-1',
-          masteryPoints: 100,
-          masteryLevel: 'MASTERED',
-          bestScore: 100,
-          attempts: 2,
-          lastPracticedAt: new Date(Date.now() - 86400000).toISOString(),
-        },
-        'top-math-1-2': {
-          topicId: 'top-math-1-2',
-          masteryPoints: 80,
-          masteryLevel: 'PROFICIENT',
-          bestScore: 85,
-          attempts: 1,
-          lastPracticedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-        },
-        'top-sci-1-1': {
-          topicId: 'top-sci-1-1',
-          masteryPoints: 100,
-          masteryLevel: 'MASTERED',
-          bestScore: 100,
-          attempts: 2,
-          lastPracticedAt: new Date(Date.now() - 86400000).toISOString(),
-        },
-        'top-sci-1-2': {
-          topicId: 'top-sci-1-2',
-          masteryPoints: 80,
-          masteryLevel: 'PROFICIENT',
-          bestScore: 80,
-          attempts: 1,
-          lastPracticedAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-        },
-        'top-eng-cp-1-1': {
-          topicId: 'top-eng-cp-1-1',
-          masteryPoints: 80,
-          masteryLevel: 'PROFICIENT',
-          bestScore: 75,
-          attempts: 1,
-          lastPracticedAt: new Date(Date.now() - 86400000).toISOString(),
-        },
-        'top-eng-nel-1-1': {
-          topicId: 'top-eng-nel-1-1',
-          masteryPoints: 50,
-          masteryLevel: 'FAMILIAR',
-          bestScore: 60,
-          attempts: 1,
-          lastPracticedAt: new Date(Date.now() - 4 * 86400000).toISOString(),
-        },
-      };
-      this.setStorage(key, initialProgress);
-    }
-
-    // Seed weekly test submission if empty
-    const submissionsKey = STORAGE_KEYS.WEEKLY_SUBMISSIONS;
-    const existingSubs = this.getStorage<WeeklyTestSubmission[]>(submissionsKey, []);
-    if (existingSubs.length === 0) {
-      const initialSubs: WeeklyTestSubmission[] = [
-        {
-          id: 'sub-demo-1',
-          testId: 'test-wk-1-math',
-          testTitle: 'Cambridge Checkpoint Exam: Mathematics (Integers & Equations)',
-          subject: 'MATH',
-          studentId: DEMO_USERS.student1.id,
-          studentName: DEMO_USERS.student1.name,
-          score: 5,
-          totalScore: 6,
-          percentage: 83.33,
-          gradeAwarded: 'MERIT',
-          timeTakenMinutes: 14,
-          answersJson: {},
-          submittedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-        },
-        {
-          id: 'sub-demo-2',
-          testId: 'test-wk-2-sci',
-          testTitle: 'Cambridge Checkpoint Exam: Science (Cellular Biology & Matter)',
-          subject: 'SCIENCE',
-          studentId: DEMO_USERS.student1.id,
-          studentName: DEMO_USERS.student1.name,
-          score: 6,
-          totalScore: 6,
-          percentage: 100.0,
-          gradeAwarded: 'DISTINCTION',
-          timeTakenMinutes: 16,
-          answersJson: {},
-          submittedAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-        },
-      ];
-      this.setStorage(submissionsKey, initialSubs);
     }
   }
 
@@ -314,9 +200,25 @@ class StorageService {
     const user = this.getStorage<UserProfile | null>(STORAGE_KEYS.CURRENT_USER, null);
     if (!user || !user.id || !user.role) {
       this.setStorage(STORAGE_KEYS.CURRENT_USER, DEMO_USERS.student1);
-      return DEMO_USERS.student1;
+      return this.enrichUserWithLiveStats(DEMO_USERS.student1);
     }
-    return user;
+    return this.enrichUserWithLiveStats(user);
+  }
+
+  private enrichUserWithLiveStats(user: UserProfile): UserProfile {
+    if (user.role !== 'STUDENT') return user;
+    const allProgress = this.getAllProgressForStudent(user.id);
+    const totalMasteryPoints = Object.values(allProgress).reduce(
+      (sum, item) => sum + (item.masteryPoints || 0),
+      0
+    );
+    const streakDays = dailyReportService.getActiveStreakDays();
+    return {
+      ...user,
+      totalMasteryPoints,
+      streakDays,
+      lastActiveDate: getLocalDateKey(),
+    };
   }
 
   setCurrentUser(user: UserProfile): void {
@@ -339,11 +241,11 @@ class StorageService {
     return target;
   }
 
-  loginAs(userKey: 'student1' | 'student2' | 'parent' | 'teacher' | 'admin'): UserProfile {
+  loginAs(userKey: 'student1' | 'parent' | 'teacher' | 'admin'): UserProfile {
     const profiles = this.getAllProfilesMap();
     const user = profiles[userKey] || DEMO_USERS[userKey] || DEMO_USERS.student1;
     this.setCurrentUser(user);
-    return user;
+    return this.enrichUserWithLiveStats(user);
   }
 
   signInWithEmail(
@@ -631,8 +533,22 @@ class StorageService {
     all[topicId] = updatedProgress;
     this.setStorage(key, all);
 
-    // Update study log
-    this.logStudyActivity(targetStudentId, totalQuestions, 5, pointsGained);
+    // Update quiz history & study log
+    const historyKey = `${STORAGE_KEYS.HISTORY_PREFIX}${targetStudentId}`;
+    const history = this.getStorage<QuizResult[]>(historyKey, []);
+    history.unshift({
+      topicId,
+      totalQuestions,
+      correctCount,
+      hintsUsedCount: hintsUsed,
+      pointsEarned: pointsGained,
+      newLevel: finalLevel,
+      previousLevel,
+      date: new Date().toISOString(),
+    });
+    this.setStorage(historyKey, history.slice(0, 100));
+
+    this.logStudyActivity(targetStudentId, totalQuestions, 0, pointsGained);
 
     return {
       progress: updatedProgress,
@@ -642,10 +558,10 @@ class StorageService {
     };
   }
 
-  // --- STUDY ACTIVITY TRACKING FOR PARENTS ---
+  // --- STUDY ACTIVITY TRACKING FOR PARENTS (REAL DATA ONLY) ---
   logStudyActivity(studentId: string, questions: number, minutes: number, points: number): void {
     const key = `${STORAGE_KEYS.STUDY_LOGS_PREFIX}${studentId}`;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey();
     const logs = this.getStorage<Record<string, DailyActivityLog>>(key, {});
 
     if (!logs[today]) {
@@ -661,26 +577,29 @@ class StorageService {
 
   getWeeklyStudyStats(studentId: string): { totalMinutes: number; totalQuestions: number; dailyLogs: DailyActivityLog[] } {
     const key = `${STORAGE_KEYS.STUDY_LOGS_PREFIX}${studentId}`;
-    const logs = this.getStorage<Record<string, DailyActivityLog>>(key, {});
+    const legacyLogs = this.getStorage<Record<string, DailyActivityLog>>(key, {});
+    const recentRecords = dailyReportService.getRecentRecords(7).reverse();
 
-    // Generate past 7 days
     const past7Days: DailyActivityLog[] = [];
     let totalMinutes = 0;
     let totalQuestions = 0;
 
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      const entry = logs[dateStr] || {
-        date: dateStr,
-        questionsAttempted: i === 1 ? 8 : i === 2 ? 12 : i === 3 ? 6 : 4,
-        minutesSpent: i === 1 ? 25 : i === 2 ? 35 : i === 3 ? 20 : 15,
-        pointsEarned: i === 1 ? 80 : i === 2 ? 100 : i === 3 ? 50 : 30,
+    for (const rec of recentRecords) {
+      const legacy = legacyLogs[rec.date];
+      const minsFromTracker = Math.round(rec.totalActiveSeconds / 60);
+      const minutesSpent = Math.max(minsFromTracker, legacy?.minutesSpent || 0);
+      const questionsAttempted = rec.totalQuestionsSolved;
+      const entry: DailyActivityLog = {
+        date: rec.date,
+        questionsAttempted,
+        questionsCorrect: rec.totalQuestionsCorrect,
+        minutesSpent,
+        activeSeconds: rec.totalActiveSeconds,
+        pointsEarned: legacy?.pointsEarned || 0,
       };
       past7Days.push(entry);
-      totalMinutes += entry.minutesSpent;
-      totalQuestions += entry.questionsAttempted;
+      totalMinutes += minutesSpent;
+      totalQuestions += questionsAttempted;
     }
 
     return { totalMinutes, totalQuestions, dailyLogs: past7Days };
@@ -705,67 +624,78 @@ class StorageService {
     return list.filter((s) => s.studentId === studentId);
   }
 
-  // --- AUTOMATED WEEKLY REPORT GENERATOR ---
+  // --- AUTOMATED WEEKLY REPORT GENERATOR (SWASTIK REAL DATA) ---
   generateWeeklyReport(studentId: string): WeeklyReport {
-    const progress = this.getAllProgressForStudent(studentId);
-    const submissions = this.getWeeklyTestSubmissions(studentId);
     const studyStats = this.getWeeklyStudyStats(studentId);
+    const recentRecords = dailyReportService.getRecentRecords(7);
+    const totalQuestions = recentRecords.reduce((sum, r) => sum + r.totalQuestionsSolved, 0);
+    const totalCorrect = recentRecords.reduce((sum, r) => sum + r.totalQuestionsCorrect, 0);
+    const totalSeconds = recentRecords.reduce((sum, r) => sum + r.totalActiveSeconds, 0);
+    const totalMinutes = Math.round(totalSeconds / 60);
+    const streakDays = dailyReportService.getActiveStreakDays();
 
-    // Calculate subject mastery %
     const mathStats = this.calculateSubjectMasteryForStudent('MATH', studentId);
     const sciStats = this.calculateSubjectMasteryForStudent('SCIENCE', studentId);
     const engStats = this.calculateSubjectMasteryForStudent('ENGLISH', studentId);
 
-    // Identify strengths and focus areas
     const strengths: string[] = [];
     const areasForFocus: string[] = [];
 
-    if (mathStats.percentage >= 70) {
-      strengths.push('Highest Common Factor (HCF) and LCM prime factorisation decomposition');
+    if (mathStats.percentage >= 60) {
+      strengths.push(`Mathematics progress at ${mathStats.percentage}% mastery`);
     } else {
-      areasForFocus.push('Simplifying algebraic like terms and solving brackets');
+      areasForFocus.push('Continue practicing Stage 7 Mathematics chapters and quizzes');
     }
 
-    if (sciStats.percentage >= 70) {
-      strengths.push('Plant vs. Animal cell structures and organelle identification');
+    if (sciStats.percentage >= 60) {
+      strengths.push(`Science progress at ${sciStats.percentage}% mastery`);
     } else {
-      areasForFocus.push('Particle model behavior and gas pressure dynamics');
+      areasForFocus.push('Review Stage 7 Science lessons and concept checks');
     }
 
     if (engStats.percentage >= 60) {
-      strengths.push('Factual reading comprehension and distinguishing objective fact from bias');
+      strengths.push(`English progress at ${engStats.percentage}% mastery`);
     } else {
-      areasForFocus.push('Subordinate clauses and complex sentence punctuation');
+      areasForFocus.push('Practice English comprehension, grammar, and writing modules');
     }
 
-    if (strengths.length === 0) strengths.push('Consistent daily practice and engagement with concept notes');
-    if (areasForFocus.length === 0) areasForFocus.push('Checkpoint Challenge questions in Linear Equations');
+    if (strengths.length === 0) {
+      strengths.push('Getting started with daily Stage 7 practice sessions');
+    }
+    if (areasForFocus.length === 0) {
+      areasForFocus.push('Attempt timed Weekly Checkpoint Exams across all three subjects');
+    }
 
     const accuracyRate =
-      studyStats.totalQuestions > 0
-        ? Math.min(96, Math.max(72, Math.round((submissions[0]?.percentage || 82) * 10) / 10))
-        : 84.0;
+      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 1000) / 10 : 0;
+    const masteryPointsGained = studyStats.dailyLogs.reduce((sum, l) => sum + l.pointsEarned, 0);
+    const studentName = DEMO_USERS.student1.name;
+
+    const teacherSummary =
+      totalQuestions > 0 || totalMinutes > 0
+        ? `${studentName} spent ${totalMinutes} minutes studying on Study Pilot over the past 7 days and solved ${totalQuestions} questions (${accuracyRate}% accuracy) with a ${streakDays}-day active streak.`
+        : `${studentName} has not logged study sessions yet this week. Once he starts reading lessons or solving quizzes, his real-time daily metrics will appear here automatically.`;
 
     const report: WeeklyReport = {
       id: `rep-wk-${Date.now()}`,
       studentId,
-      studentName: studentId === DEMO_USERS.student2.id ? 'Ananya Sharma' : 'Aarav Sharma',
-      weekNumber: 3,
-      weekStartDate: new Date(Date.now() - 7 * 86400000).toLocaleDateString(),
-      weekEndDate: new Date().toLocaleDateString(),
-      totalQuestionsAttempted: studyStats.totalQuestions || 28,
+      studentName,
+      weekNumber: 1,
+      weekStartDate: new Date(Date.now() - 6 * 86400000).toLocaleDateString('en-IN'),
+      weekEndDate: new Date().toLocaleDateString('en-IN'),
+      totalQuestionsAttempted: totalQuestions,
       accuracyRate,
-      masteryPointsGained: 180,
-      streakDays: 5,
-      studyTimeMinutes: studyStats.totalMinutes || 120,
+      masteryPointsGained,
+      streakDays,
+      studyTimeMinutes: totalMinutes,
       subjectMastery: {
-        englishPercent: engStats.percentage || 65,
-        mathPercent: mathStats.percentage || 82,
-        sciencePercent: sciStats.percentage || 88,
+        englishPercent: engStats.percentage,
+        mathPercent: mathStats.percentage,
+        sciencePercent: sciStats.percentage,
       },
       strengths,
       areasForFocus,
-      teacherSummary: `Aarav demonstrated exemplary engagement with the Cambridge Lower Secondary Stage 7 syllabus this week. He achieved full marks on his Science Checkpoint Exam (100% Distinction), exhibiting a thorough grasp of plant cell wall architecture and chloroplast functions. In Mathematics, his mastery of Prime Factorisation is excellent. To further elevate his academic performance, we recommend focusing on puncturing complex dependent clauses and expanding brackets with negative signs.`,
+      teacherSummary,
       createdAt: new Date().toISOString(),
     };
 
@@ -893,13 +823,10 @@ class StorageService {
   }
 
   getClassroomStudents(classroomId: string): ClassroomStudent[] {
-    const aaravMath = this.calculateSubjectMasteryForStudent('MATH', DEMO_USERS.student1.id).percentage;
-    const aaravSci = this.calculateSubjectMasteryForStudent('SCIENCE', DEMO_USERS.student1.id).percentage;
-    const aaravEng = this.calculateSubjectMasteryForStudent('ENGLISH', DEMO_USERS.student1.id).percentage;
-
-    const ananyaMath = this.calculateSubjectMasteryForStudent('MATH', DEMO_USERS.student2.id).percentage;
-    const ananyaSci = this.calculateSubjectMasteryForStudent('SCIENCE', DEMO_USERS.student2.id).percentage;
-    const ananyaEng = this.calculateSubjectMasteryForStudent('ENGLISH', DEMO_USERS.student2.id).percentage;
+    const swastikMath = this.calculateSubjectMasteryForStudent('MATH', DEMO_USERS.student1.id).percentage;
+    const swastikSci = this.calculateSubjectMasteryForStudent('SCIENCE', DEMO_USERS.student1.id).percentage;
+    const swastikEng = this.calculateSubjectMasteryForStudent('ENGLISH', DEMO_USERS.student1.id).percentage;
+    const subs = this.getWeeklyTestSubmissions(DEMO_USERS.student1.id);
 
     return [
       {
@@ -908,64 +835,12 @@ class StorageService {
         studentName: DEMO_USERS.student1.name,
         studentEmail: DEMO_USERS.student1.email,
         avatarSeed: DEMO_USERS.student1.avatarSeed,
-        mathMastery: Math.max(aaravMath, 85),
-        scienceMastery: Math.max(aaravSci, 80),
-        englishMastery: Math.max(aaravEng, 75),
-        totalXp: DEMO_USERS.student1.totalXp || 1480,
-        weeklyExamStatus: 'SUBMITTED',
-        joinedAt: '2026-09-08T08:00:00Z',
-      },
-      {
-        classroomId,
-        studentId: DEMO_USERS.student2.id,
-        studentName: DEMO_USERS.student2.name,
-        studentEmail: DEMO_USERS.student2.email,
-        avatarSeed: DEMO_USERS.student2.avatarSeed,
-        mathMastery: Math.max(ananyaMath, 72),
-        scienceMastery: Math.max(ananyaSci, 78),
-        englishMastery: Math.max(ananyaEng, 82),
-        totalXp: DEMO_USERS.student2.totalXp || 980,
-        weeklyExamStatus: 'IN_PROGRESS',
-        joinedAt: '2026-09-08T08:00:00Z',
-      },
-      {
-        classroomId,
-        studentId: 'usr-student-kabir',
-        studentName: 'Kabir Patel',
-        studentEmail: 'kabir.patel@cambridge7.edu',
-        avatarSeed: 'kabir',
-        mathMastery: 91,
-        scienceMastery: 88,
-        englishMastery: 79,
-        totalXp: 1840,
-        weeklyExamStatus: 'SUBMITTED',
-        joinedAt: '2026-09-09T08:00:00Z',
-      },
-      {
-        classroomId,
-        studentId: 'usr-student-zoya',
-        studentName: 'Zoya Khan',
-        studentEmail: 'zoya.khan@cambridge7.edu',
-        avatarSeed: 'zoya',
-        mathMastery: 64,
-        scienceMastery: 69,
-        englishMastery: 86,
-        totalXp: 820,
-        weeklyExamStatus: 'NOT_STARTED',
-        joinedAt: '2026-09-10T08:00:00Z',
-      },
-      {
-        classroomId,
-        studentId: 'usr-student-leo',
-        studentName: 'Leo Crawford',
-        studentEmail: 'leo.crawford@cambridge7.edu',
-        avatarSeed: 'leo',
-        mathMastery: 58,
-        scienceMastery: 62,
-        englishMastery: 65,
-        totalXp: 610,
-        weeklyExamStatus: 'IN_PROGRESS',
-        joinedAt: '2026-09-11T08:00:00Z',
+        mathMastery: swastikMath,
+        scienceMastery: swastikSci,
+        englishMastery: swastikEng,
+        totalXp: DEMO_USERS.student1.totalXp || 0,
+        weeklyExamStatus: subs.length > 0 ? 'SUBMITTED' : 'NOT_STARTED',
+        joinedAt: new Date().toISOString(),
       },
     ];
   }
@@ -1047,21 +922,30 @@ class StorageService {
   }
 
   getQuizHistory(): QuizResult[] {
-    return [];
+    const studentId = this.getCurrentUser().id;
+    return this.getStorage<QuizResult[]>(`${STORAGE_KEYS.HISTORY_PREFIX}${studentId}`, []);
   }
 
   saveUnitTestResult(result: UnitTestResult): void {
-    // compatibility
+    const studentId = this.getCurrentUser().id;
+    const key = `${STORAGE_KEYS.UNIT_TESTS_PREFIX}${studentId}`;
+    const list = this.getStorage<UnitTestResult[]>(key, []);
+    list.unshift(result);
+    this.setStorage(key, list.slice(0, 50));
   }
 
   getUnitTestResults(): UnitTestResult[] {
-    return [];
+    const studentId = this.getCurrentUser().id;
+    return this.getStorage<UnitTestResult[]>(`${STORAGE_KEYS.UNIT_TESTS_PREFIX}${studentId}`, []);
   }
 
   resetAllProgress(): void {
     const studentId = this.getCurrentUser().id;
     localStorage.removeItem(`${STORAGE_KEYS.PROGRESS_PREFIX}${studentId}`);
+    localStorage.removeItem(`${STORAGE_KEYS.HISTORY_PREFIX}${studentId}`);
+    localStorage.removeItem(`${STORAGE_KEYS.UNIT_TESTS_PREFIX}${studentId}`);
     localStorage.removeItem(`${STORAGE_KEYS.STUDY_LOGS_PREFIX}${studentId}`);
+    dailyReportService.resetAllDailyRecords();
   }
 }
 

@@ -30,7 +30,7 @@ class NotificationService {
       emailAlerts: true,
       smsAlerts: true,
       weeklyDigest: true,
-      phoneNumber: '+1 (555) 382-9104',
+      phoneNumber: '',
     });
   }
 
@@ -41,40 +41,7 @@ class NotificationService {
 
   getNotificationLogs(parentId: string): NotificationLog[] {
     const key = `${STORAGE_KEYS.LOGS_PREFIX}${parentId}`;
-    const logs = this.getStorage<NotificationLog[]>(key, []);
-    if (logs.length === 0) {
-      const initialLogs: NotificationLog[] = [
-        {
-          id: 'notif-1',
-          parentId,
-          studentName: 'Aarav Sharma',
-          channel: 'EMAIL',
-          type: 'EXAM_COMPLETED',
-          title: 'Aarav completed Week 1 Mathematics Checkpoint Exam!',
-          previewText: 'Score: 5/6 (83.3% Merit). View topic breakdown inside.',
-          fullBody:
-            'Dear Priya, Aarav completed the Cambridge Stage 7 Week 1 Mathematics Checkpoint Exam with an 83.3% Merit rating. He demonstrated strong fluency in prime factorisation and linear equations.',
-          timestamp: new Date(Date.now() - 2 * 86400000).toLocaleString(),
-          status: 'DELIVERED',
-        },
-        {
-          id: 'notif-2',
-          parentId,
-          studentName: 'Aarav Sharma',
-          channel: 'SMS',
-          type: 'STREAK_ALERT',
-          title: '🔥 5-Day Study Streak Active!',
-          previewText: 'Aarav practiced for 25 mins today and preserved his streak.',
-          fullBody:
-            'Cambridge Stage 7 Alert: Aarav Sharma has completed today\'s practice session! Streak is now 5 consecutive days. Total mastery points: 480.',
-          timestamp: new Date(Date.now() - 86400000).toLocaleString(),
-          status: 'DELIVERED',
-        },
-      ];
-      this.setStorage(key, initialLogs);
-      return initialLogs;
-    }
-    return logs;
+    return this.getStorage<NotificationLog[]>(key, []);
   }
 
   dispatchTestCompletionAlert(

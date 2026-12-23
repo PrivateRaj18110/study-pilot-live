@@ -168,10 +168,82 @@ export interface WeeklyReport {
 }
 
 export interface DailyActivityLog {
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (local date)
   questionsAttempted: number;
+  questionsCorrect?: number;
   minutesSpent: number;
+  activeSeconds?: number;
   pointsEarned: number;
+}
+
+export type TrackedSubject = SubjectType | 'GENERAL';
+
+export interface SubjectDailyStats {
+  subject: TrackedSubject;
+  activeSeconds: number;
+  questionsSolved: number;
+  questionsCorrect: number;
+  quizzesCompleted: number;
+  testsCompleted: number;
+  lessonsCompleted: number;
+  topicsTouched: string[];
+}
+
+export type DailyActivityEventType =
+  | 'QUIZ'
+  | 'UNIT_TEST'
+  | 'WEEKLY_EXAM'
+  | 'ENGLISH_CHECK'
+  | 'ENGLISH_WRITTEN'
+  | 'LESSON';
+
+export interface DailyActivityEvent {
+  id: string;
+  timestamp: string;
+  timeLabel: string;
+  subject: TrackedSubject;
+  type: DailyActivityEventType;
+  title: string;
+  questionsSolved: number;
+  questionsCorrect?: number;
+  scoreLabel?: string;
+}
+
+export interface DailyStudyRecord {
+  date: string; // YYYY-MM-DD (local date)
+  firstActiveAt?: string;
+  lastActiveAt?: string;
+  totalActiveSeconds: number;
+  totalQuestionsSolved: number;
+  totalQuestionsCorrect: number;
+  subjects: Record<TrackedSubject, SubjectDailyStats>;
+  events: DailyActivityEvent[];
+  reportSentAt?: string;
+  reportSentVia?: 'APPS_SCRIPT_EMAIL' | 'MAILTO' | 'WEBHOOK';
+}
+
+export type EmailAutoMode = 'APPS_SCRIPT_11PM' | 'MANUAL' | 'WEBHOOK';
+
+export interface EmailReportSettings {
+  recipientName: string;
+  recipientEmails: string[]; // e.g. ['rajydv141@gmail.com', 'saritaydv1849@gmail.com']
+  autoMode: EmailAutoMode;
+  appsScriptUrl: string; // Google Apps Script Web App URL for 11:00 PM IST automated email
+  syncSecret: string; // Optional shared token
+  webhookUrl: string;
+  dailySendTime: string; // 'HH:MM', default '23:00' (11:00 PM IST)
+  autoSendOnExamComplete: boolean;
+}
+
+export interface EmailDeliveryLog {
+  id: string;
+  date: string;
+  sentAt: string;
+  recipients: string[];
+  subject: string;
+  method: 'APPS_SCRIPT_EMAIL' | 'MAILTO' | 'WEBHOOK';
+  status: 'SENT' | 'OPENED_MAIL' | 'FAILED';
+  errorDetail?: string;
 }
 
 // --- PHASE 3: GAMIFICATION, NOTIFICATIONS, AI & PWA ---

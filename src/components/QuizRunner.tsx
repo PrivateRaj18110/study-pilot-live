@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import {
   X,
@@ -22,6 +22,7 @@ import { storageService } from '../services/storageService';
 import { aiService, AIMicroExplanation } from '../services/aiService';
 import { gamificationService } from '../services/gamificationService';
 import { offlineSyncService } from '../services/offlineSyncService';
+import { dailyReportService } from '../services/dailyReportService';
 
 interface QuizRunnerProps {
   topic: Topic;
@@ -67,6 +68,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const [hintsUsedPerQuestion, setHintsUsedPerQuestion] = useState<number[]>(() =>
     topic.questions.map(() => 0)
   );
+  // Deduplicate per-question daily tracking within a single quiz run
+  const attemptedRecordedRef = useRef<Set<number>>(new Set());
+  const correctRecordedRef = useRef<Set<number>>(new Set());
 
   // Summary state
   const [isQuizCompleted, setIsQuizCompleted] = useState(false);
@@ -139,6 +143,30 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     setIsCorrect(correct);
     setIsAnswerChecked(true);
 
+    // Record live question solved into Swastik's daily report
+    const alreadyAttempted = attemptedRecordedRef.current.has(currentIndex);
+    const alreadyCorrect = correctRecordedRef.current.has(currentIndex);
+    if (!alreadyAttempted) {
+      attemptedRecordedRef.current.add(currentIndex);
+      if (correct) correctRecordedRef.current.add(currentIndex);
+      dailyReportService.recordQuestionSolved({
+        subject: book.subject,
+        correct,
+        topicTitle: `${topic.topicNumber} ${topic.title}`,
+        incrementAttempted: true,
+        incrementCorrect: correct,
+      });
+    } else if (correct && !alreadyCorrect) {
+      correctRecordedRef.current.add(currentIndex);
+      dailyReportService.recordQuestionSolved({
+        subject: book.subject,
+        correct: true,
+        topicTitle: `${topic.topicNumber} ${topic.title}`,
+        incrementAttempted: false,
+        incrementCorrect: true,
+      });
+    }
+
     const updatedStatuses = [...statuses];
     if (correct) {
       const usedHints = hintsUsedPerQuestion[currentIndex] > 0 || hasRetried;
@@ -209,6 +237,18 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       totalHints
     );
 
+    const pct = topic.questions.length > 0 ? Math.round((correctCount / topic.questions.length) * 100) : 0;
+    dailyReportService.recordCompletedActivity({
+      subject: book.subject,
+      type: 'QUIZ',
+      title: `${topic.topicNumber} ${topic.title}`,
+      questionsSolved: topic.questions.length,
+      questionsCorrect: correctCount,
+      scoreLabel: `${correctCount}/${topic.questions.length} (${pct}%)`,
+      addToQuestionTotals: false, // already counted live per question above
+      markQuizCompleted: true,
+    });
+
     // Gamification XP Award
     const xpBase = correctCount * 15;
     const bonusXp = adaptiveMode === 'CHALLENGE' ? 40 : 10;
@@ -264,6 +304,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     setMicroExplanation(null);
     setIsQuizCompleted(false);
     setSummaryData(null);
+    attemptedRecordedRef.current.clear();
+    correctRecordedRef.current.clear();
   };
 
   if (!currentQ && !isQuizCompleted) return null;

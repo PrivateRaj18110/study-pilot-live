@@ -182,7 +182,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
 
               <div className="mt-3 flex items-center gap-2">
                 <div className="flex-1 bg-white border border-blue-300 rounded-xl px-4 py-2 text-center font-mono font-black text-xl tracking-widest text-[#0b2149]">
-                  {profile.activeLinkCode || 'CAM7K2'}
+                  {profile.activeLinkCode || 'SWK701'}
                 </div>
                 <button
                   onClick={handleCopyCode}

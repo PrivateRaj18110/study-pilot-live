@@ -3,6 +3,7 @@ import { englishCheckpointBook } from './books/englishCheckpoint';
 import { englishNelsonBook } from './books/englishNelson';
 import { cambridgeMathBook } from './books/cambridgeMath';
 import { cambridgeScienceBook } from './books/cambridgeScience';
+import { searchEnglishModules } from './english';
 
 export const CURRICULUM_DOMAINS: DomainInfo[] = [
   {
@@ -62,7 +63,7 @@ export function getTopicById(topicId: string): { topic: Topic; chapter: Chapter;
 }
 
 export interface SearchResult {
-  type: 'TOPIC' | 'CHAPTER' | 'BOOK';
+  type: 'TOPIC' | 'CHAPTER' | 'BOOK' | 'ENGLISH_MODULE';
   title: string;
   subtitle: string;
   bookTitle: string;
@@ -70,14 +71,21 @@ export interface SearchResult {
   id: string;
   topicId?: string;
   chapterId?: string;
-  bookId: string;
+  bookId?: string;
 }
 
 export function searchCurriculum(query: string): SearchResult[] {
   const clean = query.trim().toLowerCase();
   if (!clean) return [];
 
-  const results: SearchResult[] = [];
+  const results: SearchResult[] = searchEnglishModules(clean).map((module) => ({
+    type: 'ENGLISH_MODULE',
+    title: module.title,
+    subtitle: module.description,
+    bookTitle: 'English Study',
+    subject: 'ENGLISH',
+    id: module.id,
+  }));
 
   for (const book of curriculumBooks) {
     if (

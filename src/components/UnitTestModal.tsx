@@ -14,6 +14,7 @@ import {
 import { Chapter, Book, Question, UnitTestResult } from '../types';
 import { MathMarkdown } from './MathMarkdown';
 import { storageService } from '../services/storageService';
+import { dailyReportService } from '../services/dailyReportService';
 
 interface UnitTestModalProps {
   chapter: Chapter;
@@ -98,6 +99,19 @@ export const UnitTestModal: React.FC<UnitTestModalProps> = ({
     };
 
     storageService.saveUnitTestResult(testResult);
+
+    const answeredCount = Object.values(answers).filter((a) => Boolean(a?.trim())).length || total;
+    dailyReportService.recordCompletedActivity({
+      subject: book.subject,
+      type: 'UNIT_TEST',
+      title: `Ch ${chapter.chapterNumber}: ${chapter.title}`,
+      questionsSolved: answeredCount,
+      questionsCorrect: score,
+      scoreLabel: `${score}/${total} (${percentage}%)`,
+      addToQuestionTotals: true,
+      markTestCompleted: true,
+    });
+
     setResult(testResult);
     setIsSubmitted(true);
 

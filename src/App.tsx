@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { SubjectType, UserProfile, Book, Topic, Chapter, WeeklyTest, CurriculumDomain } from './types';
+import React, { useState, useEffect, useRef } from 'react';
+import { SubjectType, UserProfile, WeeklyTest, CurriculumDomain, TrackedSubject, DailyStudyRecord } from './types';
 import { curriculumBooks, getBookById, getTopicById, getChapterById } from './data/curriculumData';
-import { storageService, DEMO_USERS } from './services/storageService';
+import { storageService } from './services/storageService';
+import { dailyReportService, formatDuration } from './services/dailyReportService';
 import { Navbar } from './components/Navbar';
 import { Dashboard } from './components/Dashboard';
 import { BookDetail } from './components/BookDetail';
@@ -13,6 +14,7 @@ import { SearchModal } from './components/SearchModal';
 import { StatsModal } from './components/StatsModal';
 import { AuthModal } from './components/AuthModal';
 import { ParentPortal } from './components/parent/ParentPortal';
+import { EmailReportModal } from './components/parent/EmailReportModal';
 import { WeeklyExamsHub } from './components/WeeklyExamsHub';
 import { WeeklyTestRunner } from './components/WeeklyTestRunner';
 import { AdminStudio } from './components/admin/AdminStudio';
@@ -22,11 +24,14 @@ import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { AITutorModal } from './components/ai/AITutorModal';
 import { SubscriptionModal } from './components/billing/SubscriptionModal';
 import { CollaborativeWhiteboardModal } from './components/collaboration/CollaborativeWhiteboardModal';
+import { EnglishStudy } from './components/english/EnglishStudy';
+import { getEnglishModule } from './data/english';
 
 type AppView =
   | 'DASHBOARD'
   | 'BOOK'
   | 'LESSON'
+  | 'ENGLISH_STUDY'
   | 'WEEKLY_EXAMS'
   | 'PARENT_PORTAL'
   | 'TEACHER_DASHBOARD'
@@ -47,6 +52,7 @@ export function App() {
   const [selectedBookId, setSelectedBookId] = useState<string>('book-math-stage7');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('top-math-1-1');
   const [lessonInitialTab, setLessonInitialTab] = useState<'notes' | 'practice'>('notes');
+  const [englishModuleId, setEnglishModuleId] = useState<string | null>(null);
 
   // Modals & Runners
   const [isQuizOpen, setIsQuizOpen] = useState(false);
@@ -58,6 +64,10 @@ export function App() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [isSimulatedOffline, setIsSimulatedOffline] = useState(false);
+  const [isDailyReportOpen, setIsDailyReportOpen] = useState(false);
+  const [todayRecord, setTodayRecord] = useState<DailyStudyRecord>(() =>
+    dailyReportService.getTodayRecord()
+  );
 
   // Phase 4 Enterprise & AI States
   const [isAITutorOpen, setIsAITutorOpen] = useState(false);
@@ -112,6 +122,12 @@ export function App() {
     setSelectedBookId(bookId);
     setView('BOOK');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenEnglish = (moduleId: string | null = null) => {
+    setEnglishModuleId(moduleId);
+    setView('ENGLISH_STUDY');
+    window.scrollTo({ top: 0 });
   };
 
   const handleSelectTopic = (topicId: string, initialTab: 'notes' | 'practice' = 'notes') => {
@@ -170,6 +186,109 @@ export function App() {
   const currentTopicData = getTopicById(selectedTopicId);
   const unitTestChapterData = unitTestChapterId ? getChapterById(unitTestChapterId) : null;
 
+  // Determine active subject for live study-time tracking
+  const activeTrackedSubject: TrackedSubject = activeWeeklyExam
+    ? activeWeeklyExam.subject
+    : unitTestChapterData
+    ? unitTestChapterData.book.subject
+    : isQuizOpen && currentTopicData
+    ? currentTopicData.book.subject
+    : view === 'ENGLISH_STUDY'
+    ? 'ENGLISH'
+    : view === 'LESSON' && currentTopicData
+    ? currentTopicData.book.subject
+    : view === 'BOOK' && currentBook
+    ? currentBook.subject
+    : view === 'DASHBOARD' && currentSubject !== 'ALL'
+    ? currentSubject
+    : 'GENERAL';
+
+  const activeTrackedTopicTitle: string | undefined =
+    view === 'ENGLISH_STUDY'
+      ? getEnglishModule(englishModuleId ?? '')?.title
+      : (view === 'LESSON' || isQuizOpen) && currentTopicData
+      ? `${currentTopicData.topic.topicNumber} ${currentTopicData.topic.title}`
+      : unitTestChapterData
+      ? `Ch ${unitTestChapterData.chapter.chapterNumber}: ${unitTestChapterData.chapter.title}`
+      : activeWeeklyExam?.title;
+
+  // Subscribe to live daily report updates
+  useEffect(() => {
+    return dailyReportService.subscribe(() => {
+      setTodayRecord(dailyReportService.getTodayRecord());
+      setProfile(storageService.getCurrentUser());
+    });
+  }, []);
+
+  // Real-time active study time tracker for Swastik (pauses when tab hidden, idle > 3 mins, or in Parent view)
+  const trackingContextRef = useRef({
+    isStudentActive: profile.role === 'STUDENT' && view !== 'PARENT_PORTAL',
+    subject: activeTrackedSubject,
+    topicTitle: activeTrackedTopicTitle,
+  });
+
+  useEffect(() => {
+    trackingContextRef.current = {
+      isStudentActive: profile.role === 'STUDENT' && view !== 'PARENT_PORTAL',
+      subject: activeTrackedSubject,
+      topicTitle: activeTrackedTopicTitle,
+    };
+  }, [profile.role, view, activeTrackedSubject, activeTrackedTopicTitle]);
+
+  useEffect(() => {
+    let lastInteractionAt = Date.now();
+    let lastTickAt = Date.now();
+    const IDLE_THRESHOLD_MS = 3 * 60 * 1000;
+
+    const markInteraction = () => {
+      lastInteractionAt = Date.now();
+    };
+
+    const flushElapsed = () => {
+      const now = Date.now();
+      const deltaSeconds = Math.floor((now - lastTickAt) / 1000);
+      lastTickAt = now;
+
+      const ctx = trackingContextRef.current;
+      const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+      const isRecentlyActive = now - lastInteractionAt <= IDLE_THRESHOLD_MS;
+
+      if (ctx.isStudentActive && isVisible && isRecentlyActive && deltaSeconds > 0) {
+        dailyReportService.recordActiveTime(ctx.subject, deltaSeconds, ctx.topicTitle);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushElapsed();
+        void dailyReportService.syncToCloud(true);
+      } else {
+        lastTickAt = Date.now();
+        lastInteractionAt = Date.now();
+      }
+    };
+
+    const handleBeforeUnload = () => {
+      flushElapsed();
+      void dailyReportService.syncToCloud(true);
+    };
+
+    const events = ['pointerdown', 'keydown', 'mousemove', 'scroll', 'touchstart'] as const;
+    events.forEach((ev) => window.addEventListener(ev, markInteraction, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    const intervalId = window.setInterval(flushElapsed, 5000);
+
+    return () => {
+      flushElapsed();
+      window.clearInterval(intervalId);
+      events.forEach((ev) => window.removeEventListener(ev, markInteraction));
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans">
       {/* Offline PWA Banner */}
@@ -188,6 +307,7 @@ export function App() {
           if (view !== 'DASHBOARD' && profile.role === 'STUDENT') setView('DASHBOARD');
         }}
         onSelectBook={handleSelectBook}
+        onOpenEnglish={() => handleOpenEnglish()}
         onGoHome={handleGoHome}
         onOpenSearch={() => setIsSearchOpen(true)}
         onToggleScratchpad={() => setIsScratchpadOpen((prev) => !prev)}
@@ -196,6 +316,8 @@ export function App() {
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenWeeklyExams={() => setView('WEEKLY_EXAMS')}
         onNavigateToParentPortal={() => setView('PARENT_PORTAL')}
+        onOpenDailyReport={() => setIsDailyReportOpen(true)}
+        todayUsageLabel={formatDuration(todayRecord.totalActiveSeconds)}
         onNavigateToTeacher={() => setView('TEACHER_DASHBOARD')}
         onNavigateToAdmin={() => setView('ADMIN')}
         onOpenAITutor={() => setIsAITutorOpen(true)}
@@ -216,6 +338,9 @@ export function App() {
             onSelectBook={handleSelectBook}
             onSelectTopic={handleSelectTopic}
             onStartUnitTest={handleStartUnitTest}
+            onOpenEnglish={() => handleOpenEnglish()}
+            onOpenDailyReport={() => setIsDailyReportOpen(true)}
+            todayRecord={todayRecord}
             profile={profile}
           />
         )}
@@ -226,6 +351,18 @@ export function App() {
             onBack={handleGoHome}
             onSelectTopic={handleSelectTopic}
             onStartUnitTest={handleStartUnitTest}
+            onOpenEnglish={() => handleOpenEnglish()}
+          />
+        )}
+
+        {view === 'ENGLISH_STUDY' && (
+          <EnglishStudy
+            key={profile.id}
+            profileId={profile.id}
+            moduleId={englishModuleId}
+            onSelectModule={handleOpenEnglish}
+            onOverview={() => handleOpenEnglish()}
+            onBack={handleGoHome}
           />
         )}
 
@@ -344,6 +481,7 @@ export function App() {
         onClose={() => setIsSearchOpen(false)}
         onSelectTopic={handleSelectTopic}
         onSelectBook={handleSelectBook}
+        onSelectEnglishModule={handleOpenEnglish}
       />
 
       {/* Profile & Mastery Stats Modal */}
@@ -364,8 +502,8 @@ export function App() {
       <AITutorModal
         isOpen={isAITutorOpen}
         onClose={() => setIsAITutorOpen(false)}
-        currentTopicTitle={currentTopicData?.topic.title}
-        currentSubject={currentTopicData?.book.subject}
+        currentTopicTitle={view === 'ENGLISH_STUDY' ? getEnglishModule(englishModuleId ?? '')?.title : currentTopicData?.topic.title}
+        currentSubject={view === 'ENGLISH_STUDY' ? 'ENGLISH' : currentTopicData?.book.subject}
       />
 
       {/* Stripe Subscriptions & Seat Licensing Modal */}
@@ -380,6 +518,12 @@ export function App() {
         isOpen={isCollaborativeWhiteboardOpen}
         onClose={() => setIsCollaborativeWhiteboardOpen(false)}
         roomCode={activeWhiteboardCode}
+      />
+
+      {/* Swastik's Daily Study & 11:00 PM Email Report Modal */}
+      <EmailReportModal
+        isOpen={isDailyReportOpen}
+        onClose={() => setIsDailyReportOpen(false)}
       />
     </div>
   );

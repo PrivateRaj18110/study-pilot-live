@@ -19,6 +19,7 @@ interface BookDetailProps {
   onBack: () => void;
   onSelectTopic: (topicId: string, initialTab?: 'notes' | 'practice') => void;
   onStartUnitTest: (chapterId: string) => void;
+  onOpenEnglish: () => void;
 }
 
 export const BookDetail: React.FC<BookDetailProps> = ({
@@ -26,6 +27,7 @@ export const BookDetail: React.FC<BookDetailProps> = ({
   onBack,
   onSelectTopic,
   onStartUnitTest,
+  onOpenEnglish,
 }) => {
   const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>(() => {
     // Open all chapters by default
@@ -143,6 +145,12 @@ export const BookDetail: React.FC<BookDetailProps> = ({
           />
         </div>
       </div>
+
+      {book.subject === 'ENGLISH' && (
+        <button onClick={onOpenEnglish} className="inline-flex items-center gap-2 rounded-xl border border-[#e2d9c7] bg-[#fbf5e8] px-4 py-2.5 text-sm font-bold text-[#182944] hover:bg-amber-100">
+          <BookOpen className="h-4 w-4" aria-hidden="true" /> Open English Study <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Chapters Accordion List */}
       <div className="space-y-4">

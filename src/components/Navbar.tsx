@@ -19,6 +19,7 @@ import {
   CreditCard,
   Compass,
   Globe,
+  Mail,
 } from 'lucide-react';
 import { SubjectType, UserProfile, UserRole, CurriculumDomain } from '../types';
 import { curriculumBooks, CURRICULUM_DOMAINS } from '../data/curriculumData';
@@ -29,6 +30,7 @@ interface NavbarProps {
   onSelectDomain?: (domain: CurriculumDomain) => void;
   onSelectSubject: (subject: SubjectType | 'ALL') => void;
   onSelectBook: (bookId: string) => void;
+  onOpenEnglish: () => void;
   onGoHome: () => void;
   onOpenSearch: () => void;
   onToggleScratchpad: () => void;
@@ -37,6 +39,8 @@ interface NavbarProps {
   onOpenAuth: () => void;
   onOpenWeeklyExams: () => void;
   onNavigateToParentPortal: () => void;
+  onOpenDailyReport?: () => void;
+  todayUsageLabel?: string;
   onNavigateToTeacher?: () => void;
   onNavigateToAdmin: () => void;
   onOpenAITutor?: () => void;
@@ -54,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectDomain,
   onSelectSubject,
   onSelectBook,
+  onOpenEnglish,
   onGoHome,
   onOpenSearch,
   onToggleScratchpad,
@@ -62,6 +67,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAuth,
   onOpenWeeklyExams,
   onNavigateToParentPortal,
+  onOpenDailyReport,
+  todayUsageLabel,
   onNavigateToTeacher,
   onNavigateToAdmin,
   onOpenAITutor,
@@ -81,11 +88,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-[#0b2149] text-white shadow-md border-b border-[#14326d] print:hidden">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-2">
+        <div className="flex min-h-16 flex-wrap items-center gap-1.5 py-2 xl:flex-nowrap xl:justify-between xl:gap-2">
           {/* Left: Brand + Navigation Items */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="contents xl:flex xl:shrink-0 xl:items-center xl:gap-2">
             <button
               onClick={onGoHome}
+              aria-label="Study Pilot dashboard"
               className="flex items-center gap-2 text-left group focus:outline-none shrink-0"
             >
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#1865f2] to-indigo-600 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform shrink-0">
@@ -214,6 +222,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
+            {profile.role === 'STUDENT' && (
+              <button
+                onClick={onOpenEnglish}
+                title="English Study"
+                aria-label="English Study"
+                aria-current={currentView === 'ENGLISH_STUDY' ? 'page' : undefined}
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${currentView === 'ENGLISH_STUDY' ? 'border-[#e2d9c7] bg-[#fbf5e8] text-[#182944]' : 'border-white/10 bg-[#12336e] text-blue-100 hover:bg-[#19428c]'}`}
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="md:hidden xl:inline">English</span>
+              </button>
+            )}
+
             {/* Weekly Exams Trigger */}
             <button
               onClick={onOpenWeeklyExams}
@@ -231,7 +252,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Parent Portal Nav Link */}
             <button
               onClick={onNavigateToParentPortal}
-              title="Parent Portal"
+              title="Parents' Portal (Daily Email Reports)"
               className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border shrink-0 whitespace-nowrap ${
                 currentView === 'PARENT_PORTAL'
                   ? 'bg-emerald-500 text-slate-900 border-emerald-400 shadow-sm'
@@ -239,8 +260,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <Users className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="hidden xl:inline">Parent</span>
+              <span className="hidden xl:inline">Parents</span>
             </button>
+
+            {/* Daily Email Report Quick Button */}
+            {onOpenDailyReport && (
+              <button
+                onClick={onOpenDailyReport}
+                title="View Swastik's Daily Email Report & 11:00 PM Auto-Email Setup"
+                className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all border shrink-0 whitespace-nowrap bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border-blue-400/40"
+              >
+                <Mail className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                <span className="hidden md:inline">Daily Email</span>
+                {todayUsageLabel && (
+                  <span className="text-[10px] font-mono font-black px-1.5 py-0.2 rounded bg-blue-400/20 text-white">
+                    {todayUsageLabel}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Teacher Studio Nav Link */}
             {(profile.role === 'TEACHER' || profile.role === 'ADMIN') && onNavigateToTeacher && (
@@ -276,7 +314,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Right Controls: AI Tutor, Membership, Search, Scratchpad, Streak, Points, Role Switcher */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="contents xl:flex xl:shrink-0 xl:items-center xl:gap-2">
             {/* Cambridge AI Socratic Tutor Trigger */}
             {onOpenAITutor && (
               <button
