@@ -238,7 +238,16 @@ export function App() {
   useEffect(() => {
     let lastInteractionAt = Date.now();
     let lastTickAt = Date.now();
-    const IDLE_THRESHOLD_MS = 3 * 60 * 1000;
+    const IDLE_THRESHOLD_MS = 5 * 60 * 1000;
+
+    // Immediately sync any unsynced local study data on startup or when reconnecting online
+    const syncExistingIfAny = () => {
+      const today = dailyReportService.getTodayRecord();
+      if (today.totalActiveSeconds > 0 || today.totalQuestionsSolved > 0 || today.events.length > 0) {
+        void dailyReportService.syncToCloud(false);
+      }
+    };
+    syncExistingIfAny();
 
     const markInteraction = () => {
       lastInteractionAt = Date.now();
@@ -277,6 +286,7 @@ export function App() {
     events.forEach((ev) => window.addEventListener(ev, markInteraction, { passive: true }));
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('online', syncExistingIfAny);
 
     const intervalId = window.setInterval(flushElapsed, 5000);
 
@@ -286,6 +296,7 @@ export function App() {
       events.forEach((ev) => window.removeEventListener(ev, markInteraction));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('online', syncExistingIfAny);
     };
   }, []);
 

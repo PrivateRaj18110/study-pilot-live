@@ -2,7 +2,7 @@
 // - Network-First for HTML/navigation so new deployments always serve fresh bundles
 // - Cache-First for content-hashed assets/*
 // - Background Sync: on 'study-pilot-sync', asks open pages to flush the IndexedDB queue
-const CACHE_NAME = 'study-pilot-v7';
+const CACHE_NAME = 'study-pilot-v8';
 const SCOPE_URL = self.registration.scope;
 const INDEX_URL = new URL('index.html', SCOPE_URL).href;
 const ASSETS_TO_CACHE = [

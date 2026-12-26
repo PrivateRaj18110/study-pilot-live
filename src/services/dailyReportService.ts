@@ -284,6 +284,7 @@ class DailyReportService {
       rec.subjects[subject].topicsTouched = [...rec.subjects[subject].topicsTouched, clean].slice(0, 20);
       map[dateKey] = rec;
       this.writeRecordsMap(map);
+      this.scheduleCloudSync(true);
     }
   }
 
@@ -496,7 +497,7 @@ class DailyReportService {
       immediate ||
       today.totalQuestionsSolved !== this.lastSyncedQuestions ||
       today.events.length !== this.lastSyncedEvents ||
-      today.totalActiveSeconds - this.lastSyncedSeconds >= 25;
+      today.totalActiveSeconds - this.lastSyncedSeconds >= 15;
 
     if (!changed) return;
 
@@ -506,29 +507,50 @@ class DailyReportService {
     this.syncTimer = window.setTimeout(() => {
       this.syncTimer = null;
       void this.syncToCloud(false);
-    }, immediate ? 1500 : 4000);
+    }, immediate ? 1200 : 3000);
   }
 
-  async syncToCloud(useKeepalive = false): Promise<{ ok: boolean; error?: string }> {
+  async syncToCloud(useKeepalive = false, dateKey?: string): Promise<{ ok: boolean; error?: string }> {
     const settings = this.getSettings();
     const endpoint = settings.appsScriptUrl.trim();
     if (!endpoint) return { ok: false, error: 'Google Apps Script URL not configured' };
 
-    const rec = this.getTodayRecord();
+    const rec = dateKey ? this.getRecord(dateKey) : this.getTodayRecord();
     const streakDays = this.getActiveStreakDays();
+    const payloadStr = JSON.stringify({
+      action: 'sync',
+      secret: settings.syncSecret || undefined,
+      recipients: settings.recipientEmails,
+      streakDays,
+      record: rec,
+    });
+
+    // On page hide/unload, sendBeacon survives mobile/iPad/desktop tab close even across Apps Script redirects
+    if (useKeepalive && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        const blob = new Blob([payloadStr], { type: 'text/plain;charset=utf-8' });
+        const queued = navigator.sendBeacon(endpoint, blob);
+        if (queued) {
+          this.lastSyncedSeconds = rec.totalActiveSeconds;
+          this.lastSyncedQuestions = rec.totalQuestionsSolved;
+          this.lastSyncedEvents = rec.events.length;
+          this.saveCloudSyncMeta({
+            lastSyncedAt: new Date().toISOString(),
+            lastStatus: 'OK',
+          });
+          return { ok: true };
+        }
+      } catch {
+        // fall through to fetch
+      }
+    }
 
     try {
       // Use text/plain so Google Apps Script Web App accepts cross-origin POST without OPTIONS preflight
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'sync',
-          secret: settings.syncSecret || undefined,
-          recipients: settings.recipientEmails,
-          streakDays,
-          record: rec,
-        }),
+        body: payloadStr,
         keepalive: useKeepalive,
       });
       if (!res.ok && res.type !== 'opaque') {
